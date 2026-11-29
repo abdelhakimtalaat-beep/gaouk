@@ -65,7 +65,7 @@ const Pdf = (() => {
       return `<div style="margin-top:3px">${l1}</div>${l2 ? `<div style="margin-top:2px">${l2}</div>` : ''}`; };
     const phones = [...new Set([g.arrival, g.departure].filter(Boolean).flatMap(f => [f.phone1, f.phone2, f.phone3]).filter(Boolean))];
     const l3 = `<span style="margin-inline-end:20px">المجموع: ${g.total} (${g.adults} بالغين - ${g.children} أطفال)</span>${phones.length ? `<span style="color:#14502a"><b>أرقام التواصل:</b> ${phones.map(x => `<span dir="ltr" style="unicode-bidi:isolate;margin-inline-end:14px">${esc(x)}</span>`).join('')}</span>` : ''}`;
-    const title = g.unlinked ? 'زوار غير مرتبطين برقم مجموعة' : `المجموعة رقم (${esc(g.group_no)})${g.country ? ' - ' + esc(g.country) : ''}`;
+    const title = g.unlinked ? 'زوار غير مرتبطين برقم مجموعة' : g.is_group ? `${g.group_no ? `المجموعة رقم (${esc(g.group_no)}) - ` : ''}${/^\s*فوج/.test(g.gname) ? esc(g.gname) : 'فوج ' + esc(g.gname)}${g.country ? ' - ' + esc(g.country) : ''}` : `المجموعة رقم (${esc(g.group_no)})${g.country ? ' - ' + esc(g.country) : ''}`;
     if (cont) return `<div style="margin-top:10px;padding:4px 10px;border:1px dashed #1d5a34;border-radius:6px;background:#f6faf3;font-size:13px;font-weight:800;color:#14502a">${title} — تابع</div>`;
     return `<div style="margin-top:14px;padding:8px 10px;border:1px solid #1d5a34;border-radius:6px;background:#eef5ea;font-size:14px;font-weight:700"><div style="font-size:18px;font-weight:800;color:#14502a">${title}</div>${info('رحلة الوصول', g.arrival)}${info('رحلة المغادرة', g.departure)}<div style="margin-top:4px">${l3}</div></div>`;
   };
