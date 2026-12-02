@@ -265,7 +265,7 @@ App.buildShell = function () {
 App.fillEventSelect = function () {
   const s = $('#evsel'); if (!s) return;
   const ce = App.events.find(e => e.id === App.eventId); const cb = $('#curev');
-  if (cb) cb.innerHTML = ce ? `<span class="cev-lbl">المناسبة الحالية</span><span class="cev-name">${esc(ce.name)}</span><span class="cev-date"><bdi>${esc(ce.start_date)}</bdi><i>←</i><bdi>${esc(ce.end_date)}</bdi></span>` : '<span class="cev-lbl">لا توجد مناسبة حالية</span>';
+  if (cb) cb.innerHTML = ce ? `<span class="cev-name">${esc(ce.name)}</span><span class="cev-date"><bdi>${esc(ce.start_date)}</bdi><i>←</i><bdi>${esc(ce.end_date)}</bdi></span>` : '<span class="cev-lbl">لا توجد مناسبة حالية</span>';
   s.innerHTML = App.events.length ? App.events.map(e => `<option value="${e.id}"${e.id === App.eventId ? ' selected' : ''}>${esc(e.name)} (${e.start_date} ← ${e.end_date})</option>`).join('') : '<option value="">لا توجد مناسبات</option>';
 };
 App.reloadEvents = async function () { App.events = (await api('GET', '/events')).events; if (!App.events.find(e => e.id === App.eventId)) App.eventId = App.pickDefaultEvent(); App.fillEventSelect(); };
