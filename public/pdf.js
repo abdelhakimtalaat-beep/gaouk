@@ -3,22 +3,22 @@
 const Pdf = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const FONT = "font-family:'Segoe UI',Tahoma,'Noto Naskh Arabic','Noto Sans Arabic',Arial,sans-serif;";
-  const PAD = 28, FOOT = 18;
+  const PAD = 16, FOOT = 14;
 
   function rowStyle(r, i) {
     if (r.country === 'الإجمالي' || r.date === 'الإجمالي') return 'font-weight:700;background:#fdf1b8;';
     if (r.flight === 'إجمالي اليوم') return 'font-weight:700;background:#f1f6df;';
     return i % 2 ? 'background:#f6f8f4;' : '';
   }
-  const td = 'border:1px solid #c9d3c4;padding:6px 7px;text-align:center;vertical-align:middle;font-weight:700;';
-  const th = 'border:1px solid #14502a;padding:7px 7px;text-align:center;background:#1d5a34;color:#fff;font-weight:800;';
+  const td = 'border:1px solid #c9d3c4;padding:3px 6px;text-align:center;vertical-align:middle;font-weight:700;';
+  const th = 'border:1px solid #14502a;padding:5px 6px;text-align:center;background:#1d5a34;color:#fff;font-weight:800;';
   const HARD = /الاسم|المقيم|الزائر/;
   const nwOf = (c, soft) => soft ? !!c.nowrap : HARD.test(c.label || '');
   const cellSt = (c, base, soft = true) => base + (HARD.test(c.label || '') ? 'font-weight:800;font-size:1.14em;' : '') + (nwOf(c, soft) ? 'white-space:nowrap;' : 'word-break:break-word;');
 
   function titleHtml(d, first) {
     return first
-      ? `<div style="text-align:center;margin-bottom:10px"><div style="font-size:22px;font-weight:800;color:#14502a">جاؤوك — ${esc(d.title)}</div><div style="font-size:14px;margin-top:3px">${esc(d.event)}${d.subtitle ? ' — ' + esc(d.subtitle) : ''}</div><div style="font-size:11px;color:#666;margin-top:2px">أُعدّ بواسطة ${esc(d.generated_by)} — ${esc(DT.stamp(d.generated_at || Date.now()))} — ${d.groups ? d.groups.length + ' مجموعة' : d.rows.length + ' سطر'}</div></div>`
+      ? `<div style="text-align:center;margin-bottom:6px"><div style="font-size:20px;font-weight:800;color:#14502a">جاؤوك — ${esc(d.title)}</div><div style="font-size:14px;margin-top:3px">${esc(d.event)}${d.subtitle ? ' — ' + esc(d.subtitle) : ''}</div><div style="font-size:11px;color:#666;margin-top:2px">أُعدّ بواسطة ${esc(d.generated_by)} — ${esc(DT.stamp(d.generated_at || Date.now()))} — ${d.groups ? d.groups.length + ' مجموعة' : d.rows.length + ' سطر'}</div></div>`
       : `<div style="font-size:12px;color:#14502a;font-weight:700;margin-bottom:6px">جاؤوك — ${esc(d.title)} (تابع)</div>`;
   }
   const tableHtml = (d, rows, widths, fs, soft = true) => `<table style="border-collapse:collapse;table-layout:fixed;width:${widths.reduce((a, b) => a + b, 0)}px;font-size:${fs}px"><colgroup>${widths.map(w => `<col style="width:${w}px"/>`).join('')}</colgroup>
@@ -66,10 +66,10 @@ const Pdf = (() => {
     const phones = [...new Set([g.arrival, g.departure].filter(Boolean).flatMap(f => [f.phone1, f.phone2, f.phone3]).filter(Boolean))];
     const l3 = `<span style="margin-inline-end:20px">المجموع: ${g.total} (${g.adults} بالغين - ${g.children} أطفال)</span>${phones.length ? `<span style="color:#14502a"><b>أرقام التواصل:</b> ${phones.map(x => `<span dir="ltr" style="unicode-bidi:isolate;margin-inline-end:14px">${esc(x)}</span>`).join('')}</span>` : ''}`;
     const title = g.unlinked ? 'زوار غير مرتبطين برقم مجموعة' : g.is_group ? `${g.group_no ? `المجموعة رقم (${esc(g.group_no)}) - ` : ''}${/^\s*فوج/.test(g.gname) ? esc(g.gname) : 'فوج ' + esc(g.gname)}${g.country ? ' - ' + esc(g.country) : ''}` : `المجموعة رقم (${esc(g.group_no)})${g.country ? ' - ' + esc(g.country) : ''}`;
-    if (cont) return `<div style="margin-top:10px;padding:4px 10px;border:1px dashed #1d5a34;border-radius:6px;background:#f6faf3;font-size:13px;font-weight:800;color:#14502a">${title} — تابع</div>`;
-    return `<div style="margin-top:14px;padding:8px 10px;border:1px solid #1d5a34;border-radius:6px;background:#eef5ea;font-size:14px;font-weight:700"><div style="font-size:18px;font-weight:800;color:#14502a">${title}</div>${info('رحلة الوصول', g.arrival)}${info('رحلة المغادرة', g.departure)}<div style="margin-top:4px">${l3}</div></div>`;
+    if (cont) return `<div style="margin-top:6px;padding:3px 10px;border:1px dashed #1d5a34;border-radius:6px;background:#f6faf3;font-size:13px;font-weight:800;color:#14502a">${title} — تابع</div>`;
+    return `<div style="margin-top:7px;padding:5px 10px;border:1px solid #1d5a34;border-radius:6px;background:#eef5ea;font-size:14px;font-weight:700"><div style="font-size:16px;font-weight:800;color:#14502a">${title}</div>${info('رحلة الوصول', g.arrival)}${info('رحلة المغادرة', g.departure)}<div style="margin-top:4px">${l3}</div></div>`;
   };
-  const gCell = (n, p) => p ? `<td style="width:50%;padding:4px 8px;border-bottom:1px solid #e3e8df;vertical-align:middle;text-align:right;font-weight:800;font-size:16.5px"><span style="display:inline-block;width:34px;color:#777;text-align:right">${n}.</span><span style="white-space:nowrap">${esc(p.name)}</span>${p.child ? ' <span style="color:#a65b00;font-size:11px">(طفل)</span>' : ''}${p.rel ? ` <span style="color:#555;font-size:11.5px">(${esc(p.rel)})</span>` : ''}</td>` : '<td style="width:50%"></td>';
+  const gCell = (n, p) => p ? `<td style="width:50%;padding:2px 8px;border-bottom:1px solid #e3e8df;vertical-align:middle;text-align:right;font-weight:800;font-size:16.5px"><span style="display:inline-block;width:34px;color:#777;text-align:right">${n}.</span><span style="white-space:nowrap">${esc(p.name)}</span>${p.child ? ' <span style="color:#a65b00;font-size:11px">(طفل)</span>' : ''}${p.rel ? ` <span style="color:#555;font-size:11.5px">(${esc(p.rel)})</span>` : ''}</td>` : '<td style="width:50%"></td>';
   /* الأسماء رأسياً: العمود الأيمن أولاً (1..r) ثم الأيسر (r+1..2r). s = بداية الشريحة، cnt = عدد أسمائها، r = عدد الصفوف */
   const gBlock = (g, s, cnt, r) => { let h = ''; for (let i = 0; i < r; i++) { const a = s + i, b = s + r + i; h += `<tr>${gCell(a + 1, a < s + cnt ? g.people[a] : null)}${gCell(b + 1, b < s + cnt ? g.people[b] : null)}</tr>`; } return `<table style="border-collapse:collapse;width:100%;table-layout:fixed">${h}</table>`; };
   function groupUnits(d) {
@@ -83,7 +83,7 @@ const Pdf = (() => {
     let titleH; const G = [];
     try { const k = [...stage.children]; titleH = k[0].offsetHeight + 10; let c = 1; for (const g of d.groups) { const hh = k[c].getBoundingClientRect().height, hc = k[c + 1].getBoundingClientRect().height; c += 2; const hp = g.people.map(() => k[c++].getBoundingClientRect().height); G.push({ g, hh, hc, hp }); } } finally { stage.remove(); }
     const avail = H - 2 * PAD - FOOT; const pages = []; let cur = [], used = titleH;
-    const newPage = () => { pages.push(cur); cur = []; used = 26; };
+    const newPage = () => { pages.push(cur); cur = []; used = 24; };
     for (const { g, hh, hc, hp } of G) {
       const n = hp.length; let s = 0, first = true;
       if (!n) { if (cur.length && used + hh > avail) newPage(); cur.push({ html: gHead(g) }); used += hh; continue; }
@@ -92,7 +92,7 @@ const Pdf = (() => {
         const fit = (r) => { let t = 0; for (let i = 0; i < r; i++) t += Math.max(hp[s + i] || 0, hp[s + r + i] || 0); return t; };
         let room = avail - used - hd, r = 0;
         while (r < Math.ceil(rem / 2) && fit(r + 1) <= room) r++;
-        if (r < Math.min(2, Math.ceil(rem / 2)) && cur.length) { newPage(); continue; }   /* لا رأس وحده في آخر الصفحة */
+        if (r < 1 && cur.length) { newPage(); continue; }   /* لا رأس وحده في آخر الصفحة */
         if (r < 1) r = 1;
         const cnt = Math.min(rem, 2 * r), rr = Math.ceil(cnt / 2);
         cur.push({ html: gHead(g, !first) }); cur.push({ html: gBlock(g, s, cnt, rr) }); used += hd + fit(rr); s += cnt; first = false;
@@ -101,7 +101,7 @@ const Pdf = (() => {
     }
     pages.push(cur); const out = [];
     for (let p = 0; p < pages.length; p++) {
-      const body = titleHtml(d, p === 0) + pages[p].map(x => x.html).join('') + `<div style="position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:11px;color:#777">صفحة ${p + 1} من ${pages.length}</div>`;
+      const body = titleHtml(d, p === 0) + pages[p].map(x => x.html).join('') + `<div style="position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:10px;color:#777">صفحة ${p + 1} من ${pages.length}</div>`;
       out.push(await toJpeg(wrap(W, H, body), W, H, S)); if (onProgress) onProgress(p + 1, pages.length);
     }
     return buildPdf(out, 595.28, 841.89);
@@ -130,12 +130,12 @@ const Pdf = (() => {
     const landscape = W > H; const { widths, titleH, headH, rowH } = me;
     // توزيع الصفوف على الصفحات
     const avail = H - 2 * PAD - FOOT; const pages = []; let cur = [], used = titleH + headH + 4;
-    items.forEach((it, k) => { const h = rowH[k] + 2; if (cur.length && used + h > avail) { pages.push(cur); cur = []; used = 26 + headH + 4; } cur.push(it); used += h; });
+    items.forEach((it, k) => { const h = rowH[k] + 2; if (cur.length && used + h > avail) { pages.push(cur); cur = []; used = 24 + headH + 4; } cur.push(it); used += h; });
     pages.push(cur);
     const out = [];
     for (let p = 0; p < pages.length; p++) {
       const body = titleHtml(d, p === 0) + (pages[p].length ? tableHtml(d, pages[p], widths, fs, soft) : `<div style="text-align:center;padding:40px;color:#666">لا توجد بيانات لهذا التقرير</div>`) +
-        `<div style="position:absolute;bottom:10px;left:0;right:0;text-align:center;font-size:11px;color:#777">صفحة ${p + 1} من ${pages.length}</div>`;
+        `<div style="position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:10px;color:#777">صفحة ${p + 1} من ${pages.length}</div>`;
       out.push(await toJpeg(wrap(W, H, body), W, H, S)); if (onProgress) onProgress(p + 1, pages.length);
     }
     return buildPdf(out, landscape ? 841.89 : 595.28, landscape ? 595.28 : 841.89);
