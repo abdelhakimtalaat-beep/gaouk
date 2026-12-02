@@ -325,7 +325,7 @@ table.sub{width:100%;font-size:.95rem}table.sub th,table.sub td{padding:6px 8px;
 .curev .cev-date{font-size:1.1rem;padding-top:1px;margin-top:1px;min-width:60%}
 @media(max-width:900px){
   .top{gap:8px;padding:8px 12px}
-  .top .menu-btn{order:0}.top .grow{order:1}.top .user-chip{order:2;padding:3px 10px 3px 4px}.top>.btn{order:3}
+  .top>.btn.menu-btn{order:-1}.top .grow{order:1}.top .user-chip{order:2;padding:3px 10px 3px 4px}.top>.btn{order:3}
   .top>.row{order:4;width:100%;gap:6px}
   .curev{padding:4px 16px 6px;min-width:100%;border-radius:14px}
   .curev .cev-name{font-size:1.3rem}.curev .cev-date{font-size:1rem}
