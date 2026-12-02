@@ -81,8 +81,8 @@ const Pdf = (() => {
     const one = (g, i) => `<div><table style="border-collapse:collapse;width:100%;table-layout:fixed"><tr>${gCell(i + 1, g.people[i])}<td style="width:50%"></td></tr></table></div>`;
     stage.innerHTML = `<div>${titleHtml(d, true)}</div>` + d.groups.map(g => `<div>${gHead(g)}</div><div>${gHead(g, true)}</div>${g.people.map((_, i) => one(g, i)).join('')}`).join(''); document.body.appendChild(stage);
     let titleH; const G = [];
-    try { const k = [...stage.children]; titleH = k[0].offsetHeight + 10; let c = 1; for (const g of d.groups) { const hh = k[c].getBoundingClientRect().height, hc = k[c + 1].getBoundingClientRect().height; c += 2; const hp = g.people.map(() => k[c++].getBoundingClientRect().height); G.push({ g, hh, hc, hp }); } } finally { stage.remove(); }
-    const avail = H - 2 * PAD - FOOT; const pages = []; let cur = [], used = titleH;
+    try { const k = [...stage.children]; titleH = k[0].offsetHeight + 10; let c = 1; for (const g of d.groups) { const hh = k[c].getBoundingClientRect().height + 9, hc = k[c + 1].getBoundingClientRect().height + 8; c += 2; const hp = g.people.map(() => k[c++].getBoundingClientRect().height + 1.5); G.push({ g, hh, hc, hp }); } } finally { stage.remove(); }
+    const avail = H - 2 * PAD - FOOT - 14; const pages = []; let cur = [], used = titleH;
     const newPage = () => { pages.push(cur); cur = []; used = 24; };
     for (const { g, hh, hc, hp } of G) {
       const n = hp.length; let s = 0, first = true;
@@ -100,6 +100,7 @@ const Pdf = (() => {
       }
     }
     pages.push(cur); const out = [];
+    if (typeof window !== 'undefined' && window.__pdfHook) window.__pdfHook(pages.map((pg, p) => wrap(W, H, titleHtml(d, p === 0) + pg.map(x => x.html).join(''))));
     for (let p = 0; p < pages.length; p++) {
       const body = titleHtml(d, p === 0) + pages[p].map(x => x.html).join('') + `<div style="position:absolute;bottom:4px;left:0;right:0;text-align:center;font-size:10px;color:#777">صفحة ${p + 1} من ${pages.length}</div>`;
       out.push(await toJpeg(wrap(W, H, body), W, H, S)); if (onProgress) onProgress(p + 1, pages.length);
@@ -129,7 +130,7 @@ const Pdf = (() => {
     for (let k = 0; k < 4 && me.over && fs > 9; k++) { fs = Math.max(9, Math.floor(fs * me.target / me.natural * 10) / 10 - 0.2); me = measure(W, fs, soft); }
     const landscape = W > H; const { widths, titleH, headH, rowH } = me;
     // توزيع الصفوف على الصفحات
-    const avail = H - 2 * PAD - FOOT; const pages = []; let cur = [], used = titleH + headH + 4;
+    const avail = H - 2 * PAD - FOOT - 8; const pages = []; let cur = [], used = titleH + headH + 4;
     items.forEach((it, k) => { const h = rowH[k] + 2; if (cur.length && used + h > avail) { pages.push(cur); cur = []; used = 24 + headH + 4; } cur.push(it); used += h; });
     pages.push(cur);
     const out = [];
