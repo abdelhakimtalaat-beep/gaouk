@@ -305,3 +305,7 @@ table.sub{width:100%;font-size:.95rem}table.sub th,table.sub td{padding:6px 8px;
 .dd-btn::after{content:"▾";float:left}
 .dd-panel{position:absolute;z-index:30;top:calc(100% + 4px);inset-inline-start:0;min-width:240px;max-height:320px;overflow:auto;background:#fff;border:1px solid #cfd8c0;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.18);padding:6px 10px}
 .dd-panel .check{padding:5px 2px;font-weight:600;cursor:pointer}.dd-panel .check input{width:auto}.dd-all{border-bottom:1px solid #e3e8df;margin-bottom:4px;font-weight:800}
+
+/* عناوين بطاقات الأرقام: كبيرة وثقيلة */
+.stat .l{font-size:1.2rem;font-weight:800;color:var(--g8);margin-top:6px;line-height:1.35}
+@media(max-width:700px){.stat .l{font-size:1.1rem}}
