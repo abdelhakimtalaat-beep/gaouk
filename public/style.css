@@ -309,3 +309,12 @@ table.sub{width:100%;font-size:.95rem}table.sub th,table.sub td{padding:6px 8px;
 /* عناوين بطاقات الأرقام: كبيرة وثقيلة */
 .stat .l{font-size:1.2rem;font-weight:800;color:var(--g8);margin-top:6px;line-height:1.35}
 @media(max-width:700px){.stat .l{font-size:1.1rem}}
+
+/* إطار المناسبة الحالية */
+.curev{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;text-align:center;padding:10px 34px 12px;border-radius:22px;min-width:min(100%,520px);color:#0f3a21;position:relative;
+  background:radial-gradient(circle at 12% 0,rgba(255,255,255,.55),transparent 45%),linear-gradient(135deg,#f6d048,#e6b11f 60%,#d9a213);border:2px solid rgba(255,248,205,.9);box-shadow:0 0 0 3px #1d5a34,0 6px 16px rgba(20,80,42,.22)}
+.curev .cev-lbl{font-size:.82rem;font-weight:800;letter-spacing:.5px;background:#1d5a34;color:#fbe7a0;padding:1px 14px;border-radius:999px;margin-bottom:3px}
+.curev .cev-name{font-family:'Amiri','Scheherazade New','Noto Naskh Arabic','Traditional Arabic','Geeza Pro','Al Bayan',serif;font-size:2rem;font-weight:700;line-height:1.35;color:#0f3a21;text-shadow:0 1px 0 rgba(255,255,255,.5)}
+.curev .cev-date{font-size:1.3rem;font-weight:800;color:#14502a;display:inline-flex;gap:12px;align-items:center;justify-content:center;border-top:1px solid rgba(20,80,42,.35);padding-top:3px;margin-top:2px;min-width:70%}
+.curev .cev-date i{font-style:normal;opacity:.7}
+@media(max-width:700px){.curev{padding:8px 20px 10px;min-width:100%}.curev .cev-name{font-size:1.6rem}.curev .cev-date{font-size:1.15rem}}
