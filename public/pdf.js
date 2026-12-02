@@ -3,7 +3,7 @@
 const Pdf = (() => {
   const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const FONT = "font-family:'Segoe UI',Tahoma,'Noto Naskh Arabic','Noto Sans Arabic',Arial,sans-serif;";
-  const PAD = 28, FOOT = 26;
+  const PAD = 28, FOOT = 18;
 
   function rowStyle(r, i) {
     if (r.country === 'الإجمالي' || r.date === 'الإجمالي') return 'font-weight:700;background:#fdf1b8;';
@@ -14,7 +14,7 @@ const Pdf = (() => {
   const th = 'border:1px solid #14502a;padding:7px 7px;text-align:center;background:#1d5a34;color:#fff;font-weight:800;';
   const HARD = /الاسم|المقيم|الزائر/;
   const nwOf = (c, soft) => soft ? !!c.nowrap : HARD.test(c.label || '');
-  const cellSt = (c, base, soft = true) => base + (nwOf(c, soft) ? 'white-space:nowrap;' : 'word-break:break-word;');
+  const cellSt = (c, base, soft = true) => base + (HARD.test(c.label || '') ? 'font-weight:800;font-size:1.14em;' : '') + (nwOf(c, soft) ? 'white-space:nowrap;' : 'word-break:break-word;');
 
   function titleHtml(d, first) {
     return first
@@ -69,7 +69,7 @@ const Pdf = (() => {
     if (cont) return `<div style="margin-top:10px;padding:4px 10px;border:1px dashed #1d5a34;border-radius:6px;background:#f6faf3;font-size:13px;font-weight:800;color:#14502a">${title} — تابع</div>`;
     return `<div style="margin-top:14px;padding:8px 10px;border:1px solid #1d5a34;border-radius:6px;background:#eef5ea;font-size:14px;font-weight:700"><div style="font-size:18px;font-weight:800;color:#14502a">${title}</div>${info('رحلة الوصول', g.arrival)}${info('رحلة المغادرة', g.departure)}<div style="margin-top:4px">${l3}</div></div>`;
   };
-  const gCell = (n, p) => p ? `<td style="width:50%;padding:4px 8px;border-bottom:1px solid #e3e8df;vertical-align:middle;text-align:right;font-weight:700;font-size:15px"><span style="display:inline-block;width:34px;color:#777;text-align:right">${n}.</span><span style="white-space:nowrap">${esc(p.name)}</span>${p.child ? ' <span style="color:#a65b00;font-size:11px">(طفل)</span>' : ''}${p.rel ? ` <span style="color:#555;font-size:11.5px">(${esc(p.rel)})</span>` : ''}</td>` : '<td style="width:50%"></td>';
+  const gCell = (n, p) => p ? `<td style="width:50%;padding:4px 8px;border-bottom:1px solid #e3e8df;vertical-align:middle;text-align:right;font-weight:800;font-size:16.5px"><span style="display:inline-block;width:34px;color:#777;text-align:right">${n}.</span><span style="white-space:nowrap">${esc(p.name)}</span>${p.child ? ' <span style="color:#a65b00;font-size:11px">(طفل)</span>' : ''}${p.rel ? ` <span style="color:#555;font-size:11.5px">(${esc(p.rel)})</span>` : ''}</td>` : '<td style="width:50%"></td>';
   /* الأسماء رأسياً: العمود الأيمن أولاً (1..r) ثم الأيسر (r+1..2r). s = بداية الشريحة، cnt = عدد أسمائها، r = عدد الصفوف */
   const gBlock = (g, s, cnt, r) => { let h = ''; for (let i = 0; i < r; i++) { const a = s + i, b = s + r + i; h += `<tr>${gCell(a + 1, a < s + cnt ? g.people[a] : null)}${gCell(b + 1, b < s + cnt ? g.people[b] : null)}</tr>`; } return `<table style="border-collapse:collapse;width:100%;table-layout:fixed">${h}</table>`; };
   function groupUnits(d) {

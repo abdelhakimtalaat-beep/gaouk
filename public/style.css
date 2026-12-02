@@ -81,7 +81,7 @@ td.actions{white-space:nowrap}
 .empty{padding:34px;text-align:center;color:var(--muted)}
 .alert{padding:10px 14px;border-radius:9px;margin-bottom:12px;border:1px solid}
 .alert.warn{background:#fff4c7;border-color:#e8c95a;color:#6b4f00}.alert.err{background:#fbe3e0;border-color:#e6a9a2;color:#7d241b}.alert.info{background:#e5eef6;border-color:#b6cde2;color:#24507a}
-.bars .bar{display:grid;grid-template-columns:130px 1fr 48px;gap:8px;align-items:center;margin:6px 0;font-size:.9rem}
+.bars .bar{display:grid;grid-template-columns:170px 1fr 52px;gap:8px;align-items:center;margin:8px 0;font-size:1.15rem;font-weight:800}
 .bars .track{background:#e8eed6;border-radius:6px;height:16px;overflow:hidden}
 .bars .fill{height:100%;background:var(--olive);border-radius:6px;min-width:2px}
 .bars .fill.alt{background:var(--g7)}
@@ -133,7 +133,7 @@ td.actions{white-space:nowrap}
   .top .menu-btn{display:inline-flex}
   .page{padding:12px}
   .members-edit .mrow{grid-template-columns:1fr 1fr}
-  .bars .bar{grid-template-columns:90px 1fr 40px}
+  .bars .bar{grid-template-columns:118px 1fr 44px;font-size:1.05rem}
   .mapbox{aspect-ratio:4/3}
   .room small{display:none}
 }
@@ -148,6 +148,9 @@ td.actions{white-space:nowrap}
   body.print-one .page>*:not(.print-target),body.print-one .page-head{display:none!important}
   body.print-one .print-target{display:block!important}
   tr{break-inside:avoid}
+  .table-wrap{overflow:visible!important;max-height:none!important}
+  thead{display:table-header-group}
+  .card{break-inside:auto}
 }
 
 .print-target .no-print{display:none!important}
@@ -292,6 +295,8 @@ table.sub{width:100%;font-size:.95rem}table.sub th,table.sub td{padding:6px 8px;
 #sheet table.rep{font-size:1.08rem;font-weight:700}
 #sheet table.rep th,#sheet table.rep td{text-align:center;vertical-align:middle;padding:9px 10px}
 #sheet table.rep td.nw{white-space:nowrap}
+#sheet table.rep td.nm{font-weight:800;font-size:1.2rem}
+#sheet #gv b,#sheet .gname{font-weight:800}
 #gv{font-weight:700;font-size:1.05rem}
 
 /* قائمة «البيانات» المنسدلة بعلامات صح */

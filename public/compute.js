@@ -51,7 +51,16 @@ const Compute = (() => {
     ex.exclusions.forEach(e => { if (!exc.has(e.visitor_id)) exc.set(e.visitor_id, new Set()); exc.get(e.visitor_id).add(e.date + '|' + e.meal); });
     let min = ev.start_date, max = ev.end_date;
     for (const v of vs) { if (v.arrival_date < min) min = v.arrival_date; const e = v.departure_date || ev.end_date; if (e > max) max = e; }
-    const days = {}; for (const d of eachDayIncl(min, max)) days[d] = { date: d, residents: 0, breakfast: 0, lunch: 0, dinner: 0, total: 0, people: [] };
+    /* الأفواج: العدد المعلن مطروحاً منه المسجّل بالاسم (ممن لهم تاريخ وصول) يُحتسب مقيماً في أيام الفوج، وتُحسب له الوجبات الثلاث كاملة */
+    const grs = ((await rpc('GET', '/groups', { event_id: ev.id }).catch(() => ({ groups: [] }))).groups || []).filter(g => g.arrival_date);
+    const regIn = {}; vs.forEach(v => { if (v.group_id) regIn[v.group_id] = (regIn[v.group_id] || 0) + 1; });
+    const gx = grs.map(g => ({ g, n: Math.max(0, (g.members_count || 0) - (regIn[g.id] || 0)) })).filter(x => x.n > 0);
+    for (const { g } of gx) { if (g.arrival_date < min) min = g.arrival_date; const e = g.departure_date || ev.end_date; if (e > max) max = e; }
+    const days = {}; for (const d of eachDayIncl(min, max)) days[d] = { date: d, residents: 0, breakfast: 0, lunch: 0, dinner: 0, total: 0, group_residents: 0, groups: [], people: [] };
+    for (const { g, n } of gx) {
+      const end = g.departure_date || ev.end_date; const label = g.group_no ? 'فوج ' + g.group_no : /^\s*فوج/.test(g.name) ? g.name : 'فوج ' + g.name;
+      for (const d of eachDayIncl(g.arrival_date, end < g.arrival_date ? g.arrival_date : end)) { const day = days[d]; if (!day) continue; day.residents += n; day.group_residents += n; day.groups.push({ label, name: g.name, group_no: g.group_no || '', n }); for (const m of MEALS) { day[m] += n; day.total += n; } }
+    }
     for (const v of vs) {
       const end = v.departure_date || ev.end_date; const x = exc.get(v.id) || new Set();
       for (const d of eachDayIncl(v.arrival_date, end < v.arrival_date ? v.arrival_date : end)) {
@@ -272,7 +281,7 @@ const Compute = (() => {
     } },
     meals_daily: { roles: MEAL_ROLES, title: 'كشف الوجبات اليومية', async build(rpc, u, q) {
       const ev = (await rpc('GET', '/events', {})).events.find(e => e.id === +q.event_id); const days = Object.values(await mealsData(rpc, ev));
-      return { cols: [C('date', 'التاريخ', 13), C('residents', 'عدد المقيمين', 13), C('breakfast', 'الإفطار', 10), C('lunch', 'الغداء', 10), C('dinner', 'العشاء', 10), C('total', 'إجمالي الوجبات', 14)], rows: days.map(stripPeople) };
+      return { cols: [C('date', 'التاريخ', 13), C('residents', 'عدد المقيمين', 13), C('group_residents', 'منهم أفراد الأفواج', 14), C('groups_txt', 'الأفواج (رقم الفوج: العدد)', 30), C('breakfast', 'الإفطار', 10), C('lunch', 'الغداء', 10), C('dinner', 'العشاء', 10), C('total', 'إجمالي الوجبات', 14)], rows: days.map(d => ({ ...stripPeople(d), group_residents: d.group_residents || '', groups_txt: d.groups.map(x => `${x.label}: ${x.n}`).join(' | ') })) };
     } },
     supervisors: { roles: ['admin', 'event_manager'], title: 'كشف مسؤوليات المشرفين', async build(rpc) {
       const us = (await rpc('GET', '/users', {})).users.filter(x => ['building_supervisor', 'country_supervisor'].includes(x.role));
