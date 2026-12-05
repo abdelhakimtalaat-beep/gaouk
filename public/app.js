@@ -27,9 +27,24 @@ async function api(method, url, body, opts = {}) {
     throw e;
   }
 }
-async function download(url, filename) {
+/* بعد تجهيز ملف Excel أو Pages(Word) تظهر نافذة: «فتح / اختيار البرنامج» (شاشة المشاركة في النظام) أو «تنزيل» ثم فتحه بالبرنامج */
+function fileReady(blob, name) {
+  const isX = /\.xlsx$/i.test(name), url = URL.createObjectURL(blob), file = new File([blob], name, { type: blob.type });
+  const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
+  const save = () => { const a = document.createElement('a'); a.href = url; a.download = name; document.body.append(a); a.click(); a.remove(); };
+  const apps = isX ? 'Excel أو Numbers أو أي برنامج جداول' : 'Pages أو Word';
+  const buttons = [];
+  if (canShare) buttons.push({ label: 'فتح بـ… (اختيار البرنامج)', onClick: async m => { try { await navigator.share({ files: [file], title: name }); m.close(); } catch (e) { if (e.name !== 'AbortError') toast('تعذّر فتح شاشة الاختيار، استخدم «تنزيل»', 'warn'); } } });
+  buttons.push({ label: 'تنزيل', cls: canShare ? 'sec' : '', onClick: () => { save(); toast('تم تنزيل الملف'); } });
+  buttons.push({ label: 'إغلاق', cls: 'sec', close: true });
+  modal({ title: isX ? 'ملف Excel جاهز' : 'ملف Pages / Word جاهز', width: 470, body: `<div class="alert ok">تم تجهيز الملف <b dir="ltr">${esc(name)}</b>.</div>
+    <p class="small">${canShare ? `اضغط «فتح بـ…» ليظهر لك اختيار البرنامج (${apps}).` : `متصفحك لا يعرض شاشة اختيار البرامج من التطبيق. اضغط «تنزيل» ثم افتح الملف بالنقر المزدوج، أو انقر عليه بالزر الأيمن ← «فتح بواسطة» واختر ${apps}.`}</p>
+    ${canShare ? '' : '<p class="muted small">على الماك: انقر بالزر الأيمن (أو Control + نقرة) على الملف ← «فتح بواسطة» ← Pages أو Word.</p>'}`, buttons, onClose: () => setTimeout(() => URL.revokeObjectURL(url), 60000) });
+}
+async function download(url, filename, ready) {
   try {
     const blob = await api('GET', url, undefined, { blob: true });
+    if (ready) return fileReady(blob, filename);
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = filename; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
   } catch (e) { toast(e.message, 'err'); }
 }

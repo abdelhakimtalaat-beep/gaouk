@@ -140,8 +140,8 @@ App.view('visitors', async (page, ctx) => {
       visitorForm(null, groups, load, pre); };
     $('#syncfam').onclick = async () => { if (!await confirmBox('سيُربط كل زائر مسجَّل كفرد وهو تابع لرب أسرة في «قاعدة البيانات» برب أسرته (ويُسجَّل رب الأسرة في المناسبة إن لم يكن مسجلاً). بياناتهم الأخرى لا تتغير.', { okText: 'ربط الأسر' })) return;
       try { const r = await api('POST', '/visitors/sync-family', { event_id: App.eventId }); toast(r.linked ? `رُبط ${r.linked} من أفراد الأسر برب أسرتهم` : 'لا توجد أسر تحتاج ربطاً'); load(); } catch (e) { toast(e.message, 'err'); } };
-    $('#expv').onclick = () => download('/visitors-export?' + qs({ event_id: App.eventId, ...f, format: 'xlsx' }), `gaouk-visitors-${todayStr()}.xlsx`);
-    $('#expvp').onclick = () => download('/visitors-export?' + qs({ event_id: App.eventId, ...f, format: 'docx' }), `gaouk-visitors-${todayStr()}.docx`);
+    $('#expv').onclick = () => download('/visitors-export?' + qs({ event_id: App.eventId, ...f, format: 'xlsx' }), `gaouk-visitors-${todayStr()}.xlsx`, true);
+    $('#expvp').onclick = () => download('/visitors-export?' + qs({ event_id: App.eventId, ...f, format: 'docx' }), `gaouk-visitors-${todayStr()}.docx`, true);
     $('#impv').onclick = () => importDialog(load);
   }
   await load();
