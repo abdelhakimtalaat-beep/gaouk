@@ -9,11 +9,13 @@ const Adapter = (() => {
     ['arrival_date', 'تاريخ الوصول', 14], ['arrival_time', 'وقت الوصول', 11], ['departure_date', 'تاريخ المغادرة', 14], ['flight_no', 'رقم الرحلة', 12],
     ['airline', 'شركة الطيران', 16], ['airport', 'مطار الوصول', 16], ['transport', 'يحتاج نقل', 10], ['notes', 'ملاحظات', 24],
   ];
+  const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
   const XLSX_TYPE = 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';
   const norm = s => String(s ?? '').normalize('NFKC').replace(/[ً-ْٰـ]/g, '').replace(/[أإآٱ]/g, 'ا').replace(/ى/g, 'ي').replace(/ة/g, 'ه').toLowerCase().replace(/\s+/g, ' ').trim();
 
   function tableBlob(name, columns, rows, format, extra) {
     if (format === 'csv') return new Blob([GX.toCsv(columns, rows)], { type: 'text/csv;charset=utf-8' });
+    if (format === 'docx') return new Blob([GX.buildDocx({ title: name, event: (extra && extra.event) || '', subtitle: '', generated_by: App.user.name, generated_at: new Date().toISOString(), columns: columns.map((c, i) => ({ key: i, label: c.label })), rows: rows.map(r => r.map(c => typeof c === 'string' ? DT.text(c) : (c ?? '')) ).map(r => Object.fromEntries(r.map((v, i) => [i, v]))) })], { type: DOCX_TYPE });
     rows = rows.map(r => r.map(c => typeof c === 'string' ? DT.text(c) : c)); if (extra && extra.head) extra = { ...extra, head: extra.head.map(h => DT.text(h)) };
     return new Blob([GX.buildXlsx([{ name, columns, rows, ...(extra || {}) }])], { type: XLSX_TYPE });
   }

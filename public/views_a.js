@@ -84,7 +84,7 @@ App.view('visitors', async (page, ctx) => {
   if (can('admin', 'event_manager', 'building_supervisor')) { try { structure = (await api('GET', '/structure')).buildings; } catch (_) {} }
   const groups = (await api('GET', '/groups?event_id=' + App.eventId)).groups;
   const head = `<div class="page-head"><h1>الزائرون</h1>${App.user.role === 'country_supervisor' ? `<span class="badge info">دولتك: ${esc(App.countries.map(c => c.name).join('، '))}</span>` : ''}<div class="grow"></div>
-    ${writer ? `<button class="btn" id="addv">+ زائر جديد</button><button class="btn" id="addng">+ فوج جديد</button><button class="btn sec" id="addfromdb">+ من قاعدة البيانات</button><button class="btn sec" id="syncfam" title="يربط من سُجّلوا كأفراد بأرباب أسرهم حسب قاعدة البيانات">ربط الأسر</button><button class="btn sec" id="impv">استيراد Excel</button><button class="btn sec" id="expv">تصدير Excel</button>` : ''}</div>
+    ${writer ? `<button class="btn" id="addv">+ زائر جديد</button><button class="btn" id="addng">+ فوج جديد</button><button class="btn sec" id="addfromdb">+ من قاعدة البيانات</button><button class="btn sec" id="syncfam" title="يربط من سُجّلوا كأفراد بأرباب أسرهم حسب قاعدة البيانات">ربط الأسر</button><button class="btn sec" id="impv">استيراد Excel</button><button class="btn sec" id="expv">تصدير Excel</button><button class="btn sec" id="expvp" title="ملف Word يفتحه برنامج Pages على الماك">تصدير Pages</button>` : ''}</div>
     <div class="tabs"><button class="${tab === 'list' ? 'on' : ''}" onclick="location.hash='#/visitors'">قائمة الزائرين</button><button class="${tab === 'groups' ? 'on' : ''}" onclick="location.hash='#/visitors/groups'">العائلات والأفواج</button></div>`;
   if (tab === 'groups') return groupsTab(page, head, groups, writer, ctx);
 
@@ -141,6 +141,7 @@ App.view('visitors', async (page, ctx) => {
     $('#syncfam').onclick = async () => { if (!await confirmBox('سيُربط كل زائر مسجَّل كفرد وهو تابع لرب أسرة في «قاعدة البيانات» برب أسرته (ويُسجَّل رب الأسرة في المناسبة إن لم يكن مسجلاً). بياناتهم الأخرى لا تتغير.', { okText: 'ربط الأسر' })) return;
       try { const r = await api('POST', '/visitors/sync-family', { event_id: App.eventId }); toast(r.linked ? `رُبط ${r.linked} من أفراد الأسر برب أسرتهم` : 'لا توجد أسر تحتاج ربطاً'); load(); } catch (e) { toast(e.message, 'err'); } };
     $('#expv').onclick = () => download('/visitors-export?' + qs({ event_id: App.eventId, ...f, format: 'xlsx' }), `gaouk-visitors-${todayStr()}.xlsx`);
+    $('#expvp').onclick = () => download('/visitors-export?' + qs({ event_id: App.eventId, ...f, format: 'docx' }), `gaouk-visitors-${todayStr()}.docx`);
     $('#impv').onclick = () => importDialog(load);
   }
   await load();

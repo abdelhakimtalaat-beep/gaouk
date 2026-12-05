@@ -130,6 +130,49 @@
     const e = v => { v = v === null || v === undefined ? '' : String(v); return /[",\n\r]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; };
     return '﻿' + [columns.map(c => e(c.label)).join(','), ...rows.map(r => r.map(e).join(','))].join('\r\n');
   }
-  const api = { buildXlsx, readXlsx, parseCsv, toCsv };
+
+  /* Word (.docx) يفتحه Pages على الماك مباشرة: عنوان + جدول عربي من اليمين لليسار. d = بيانات التقرير نفسها المستعملة في PDF */
+  function buildDocx(d) {
+    const X = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', F = (name, s) => ({ name, data: enc.encode(s) });
+    const run = (t, o = {}) => `<w:r><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/>${o.b ? '<w:b/><w:bCs/>' : ''}<w:color w:val="${o.c || '000000'}"/><w:sz w:val="${o.sz || 20}"/><w:szCs w:val="${o.sz || 20}"/><w:rtl/></w:rPr><w:t xml:space="preserve">${xmlEsc(t)}</w:t></w:r>`;
+    const para = (runs, o = {}) => `<w:p><w:pPr><w:bidi/>${o.keep ? '<w:keepNext/>' : ''}${o.shd ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.shd}"/>` : ''}<w:spacing w:before="${o.before || 0}" w:after="${o.after === undefined ? 60 : o.after}"/><w:jc w:val="${o.jc || 'left'}"/></w:pPr>${runs}</w:p>`;
+    const cell = (t, o = {}) => `<w:tc><w:tcPr>${o.w ? `<w:tcW w:w="${o.w}" w:type="pct"/>` : ''}${o.fill ? `<w:shd w:val="clear" w:color="auto" w:fill="${o.fill}"/>` : ''}<w:vAlign w:val="center"/></w:tcPr>${para(run(t, o), { jc: o.jc || 'left', after: 0 })}</w:tc>`;
+    const tbl = (rowsXml, borders = true) => `<w:tbl><w:tblPr><w:tblW w:w="5000" w:type="pct"/><w:bidiVisual/><w:tblBorders>${['top', 'left', 'bottom', 'right', 'insideH', 'insideV'].map(k => `<w:${k} w:val="single" w:sz="4" w:space="0" w:color="${borders ? 'B7C3B2' : 'FFFFFF'}"/>`).join('')}</w:tblBorders><w:tblCellMar><w:top w:w="40" w:type="dxa"/><w:left w:w="80" w:type="dxa"/><w:bottom w:w="40" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr>${rowsXml}</w:tbl>`;
+    let body = para(run('جاؤوك — ' + d.title, { b: 1, sz: 34, c: '14502A' }), { jc: 'center', after: 40 });
+    body += para(run([d.event, d.subtitle].filter(Boolean).join(' — '), { sz: 22 }), { jc: 'center', after: 30 });
+    body += para(run('أُعدّ بواسطة ' + (d.generated_by || '') + (d.generated_at ? ' — ' + (typeof DT !== 'undefined' && DT.stamp ? DT.stamp(d.generated_at) : d.generated_at) : ''), { sz: 16, c: '666666' }), { jc: 'center', after: 120 });
+    let wide = false;
+    if (d.groups) {
+      for (const g of d.groups) {
+        const title = g.unlinked ? 'زوار غير مرتبطين برقم مجموعة' : g.is_group ? `${g.group_no ? `المجموعة رقم (${g.group_no}) - ` : ''}${/^\s*فوج/.test(g.gname) ? g.gname : 'فوج ' + g.gname}${g.country ? ' - ' + g.country : ''}` : `المجموعة رقم (${g.group_no})${g.country ? ' - ' + g.country : ''}`;
+        body += para(run(title, { b: 1, sz: 26, c: '14502A' }), { shd: 'EEF5EA', before: 140, after: 20, keep: 1 });
+        for (const [t, f] of [['رحلة الوصول', g.arrival], ['رحلة المغادرة', g.departure]]) if (f) {
+          body += para(run([f.flight_date && `${t}: ${f.flight_date}`, f.flight_time && `الوقت: ${f.flight_time}`, f.airport && `المطار: ${f.airport}`].filter(Boolean).join('   |   ') || t, { b: 1, sz: 20 }), { shd: 'EEF5EA', after: 0, keep: 1 });
+          const l2 = [f.airline && `شركة الطيران: ${f.airline}`, f.flight_no && `رقم الرحلة: ${f.flight_no}`].filter(Boolean).join('   |   '); if (l2) body += para(run(l2, { b: 1, sz: 20 }), { shd: 'EEF5EA', after: 0, keep: 1 });
+        }
+        const ph = [...new Set([g.arrival, g.departure].filter(Boolean).flatMap(f => [f.phone1, f.phone2, f.phone3]).filter(Boolean))];
+        body += para(run(`المجموع: ${g.total} (${g.adults} بالغين - ${g.children} أطفال)` + (ph.length ? '     أرقام التواصل: ' + ph.join('   ') : ''), { b: 1, sz: 20 }), { shd: 'EEF5EA', after: 60, keep: 1 });
+        const n = g.people.length, h = Math.ceil(n / 2), nm = (i, p) => p ? `${i + 1}. ${p.name}${p.child ? ' (طفل)' : ''}${p.rel ? ' (' + p.rel + ')' : ''}` : '';
+        let rows = ''; for (let i = 0; i < h; i++) rows += `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cell(nm(i, g.people[i]), { w: 2500, b: 1, sz: 21 })}${cell(nm(h + i, g.people[h + i]), { w: 2500, b: 1, sz: 21 })}</w:tr>`;
+        if (rows) body += tbl(rows);
+      }
+    } else {
+      const cols = d.columns; wide = cols.length > 7;
+      const head = `<w:tr><w:trPr><w:tblHeader/><w:cantSplit/></w:trPr>${cols.map(c => cell(c.label, { fill: '1D5A34', c: 'FFFFFF', b: 1, sz: 19, jc: 'center' })).join('')}</w:tr>`;
+      const rowsX = d.rows.map(r => { const st = r._style; const fill = st === 'total' ? 'F6DB72' : st ? 'EAF1E4' : (r.country === 'الإجمالي' || r.date === 'الإجمالي') ? 'F6DB72' : null;
+        return `<w:tr><w:trPr><w:cantSplit/></w:trPr>${cols.map(c => cell(String(r[c.key] ?? ''), { fill, sz: 19, b: /الاسم|المقيم|الزائر/.test(c.label || '') || !!st })).join('')}</w:tr>`; }).join('');
+      body += tbl(head + rowsX);
+    }
+    const sect = wide ? '<w:pgSz w:w="16838" w:h="11906" w:orient="landscape"/>' : '<w:pgSz w:w="11906" w:h="16838"/>';
+    const doc = `${X}<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:body>${body}<w:sectPr>${sect}<w:pgMar w:top="720" w:right="720" w:bottom="720" w:left="720" w:header="360" w:footer="360" w:gutter="0"/><w:bidi/></w:sectPr></w:body></w:document>`;
+    const files = [
+      F('[Content_Types].xml', `${X}<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`),
+      F('_rels/.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`),
+      F('word/_rels/document.xml.rels', `${X}<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`),
+      F('word/styles.xml', `${X}<w:styles xmlns="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Arial" w:hAnsi="Arial" w:cs="Arial"/><w:sz w:val="20"/><w:szCs w:val="20"/><w:lang w:val="ar-SA" w:bidi="ar-SA"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:bidi/></w:pPr></w:pPrDefault></w:docDefaults><w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style></w:styles>`),
+      F('word/document.xml', doc)];
+    return zipFiles(files);
+  }
+  const api = { buildXlsx, buildDocx, readXlsx, parseCsv, toCsv };
   if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.GX = api;
 })(typeof self !== 'undefined' ? self : globalThis);
