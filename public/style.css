@@ -330,3 +330,15 @@ table.sub{width:100%;font-size:.95rem}table.sub th,table.sub td{padding:6px 8px;
   .curev{padding:4px 16px 6px;min-width:100%;border-radius:14px}
   .curev .cev-name{font-size:1.3rem}.curev .cev-date{font-size:1rem}
 }
+
+/* تقرير المجموعات على الهاتف: عمود واحد بترتيب الأرقام، والأسماء الطويلة تلتف داخل الشاشة فلا تتداخل ولا تزيح الصفحة */
+#gv{overflow-wrap:anywhere}
+@media screen and (max-width:700px){
+  .app{grid-template-columns:minmax(0,1fr)}
+  #gv .gv-names{display:block}
+  #gv .gv-names tbody{display:flex;flex-direction:column}
+  #gv .gv-names tr{display:contents}
+  #gv .gv-names td{display:block;width:100%!important}
+  #gv .gv-names td:empty{display:none}
+  #gv .gv-names td span{white-space:normal!important}
+}

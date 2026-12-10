@@ -198,29 +198,42 @@ const Compute = (() => {
     group_visit: { roles: ['admin', 'event_manager', 'country_supervisor'], title: 'تقرير الزيارة حسب المجموعات', custom: true, async build(rpc, u, q) {
       const [fr, bd, vs] = await Promise.all([rpc('GET', '/flights', { event_id: q.event_id }), bdMap(rpc, q), rv(rpc, q)]); const isChild = kidOf(bd);
       const cid = q.country_id ? +q.country_id : 0; const flights = fr.flights.filter(f => (!cid || f.country_id === cid) && f.group_no);
-      const gm = new Map(); for (const f of flights) { const k = f.group_no.toLowerCase(); const g = gm.get(k) || { group_no: f.group_no, country: f.country_name || '', arrival: null, departure: null }; g[f.kind] = f; if (!g.country) g.country = f.country_name || ''; gm.set(k, g); }
+      /* المجموعة تُعرَّف برقمها ودولتها معاً: الرقم نفسه يتكرر بين الدول. رحلة بلا دولة تُضم لمجموعة الرقم إن كانت لدولة واحدة فقط */
+      const noKey = n => String(n || '').trim().toLowerCase().replace(/[٠-٩]/g, d => '٠١٢٣٤٥٦٧٨٩'.indexOf(d));
+      const gKey = (country_id, no) => `${country_id || ''}|${noKey(no)}`;
+      const keyOf = f => { if (f.country_id) return gKey(f.country_id, f.group_no); const c = [...new Set(flights.filter(x => x.country_id && noKey(x.group_no) === noKey(f.group_no)).map(x => x.country_id))]; return gKey(c.length === 1 ? c[0] : 0, f.group_no); };
+      const gm = new Map(); for (const f of flights) { const k = keyOf(f); const g = gm.get(k) || { key: k, group_no: f.group_no, country: '', arrival: null, departure: null, extra: [], ids: [] }; g.ids.push(f.id); if (!g[f.kind]) g[f.kind] = f; else g.extra.push(f); if (!g.country) g.country = f.country_name || ''; gm.set(k, g); }
       const label = v => v.category === 'family_member' && v.head_name ? `عائلة ${v.head_name}` : v.category === 'group_member' && v.group_name ? `فوج ${v.group_name}` : '';
       const mk = (g, list) => { const people = orderPeople(list, v => bd[v.id]).map(({ v }) => ({ name: v.full_name, rel: label(v), child: isChild(v) })); const kids = people.filter(x => x.child).length; return { ...g, people, total: people.length, adults: people.length - kids, children: kids }; };
-      const groups = [...gm.values()].sort((a, b) => a.group_no.localeCompare(b.group_no, 'ar', { numeric: true })).map(g => {
-        const ids = [g.arrival && g.arrival.id, g.departure && g.departure.id].filter(Boolean);
-        return mk(g, vs.filter(v => !v.group_id && (ids.includes(v.arrival_flight_id) || ids.includes(v.departure_flight_id)))); });
+      /* من لم تُربط مغادرته برحلة في تبويب «الرحلات» تُؤخذ من بياناته المسجلة */
+      const ownDep = list => [...new Map(list.filter(v => !v.departure_flight_id && (v.dep_flight_no || v.departure_date)).map(v => { const f = { flight_date: v.departure_date || '', flight_time: v.departure_time || '', airport: v.dep_airport || '', airline: v.dep_airline || '', flight_no: v.dep_flight_no || '' }; return [Object.values(f).join('|'), f]; })).values()]
+        .sort((a, b) => (a.flight_date + a.flight_time).localeCompare(b.flight_date + b.flight_time));
+      const withDep = (g, list) => { if (g.departure) return g; const [first, ...more] = ownDep(list); return first ? { ...g, departure: first, extra: [...(g.extra || []), ...more.map(f => ({ ...f, kind: 'departure' }))] } : g; };
+      const groups = [...gm.values()].map(g => { const list = vs.filter(v => !v.group_id && (g.ids.includes(v.arrival_flight_id) || g.ids.includes(v.departure_flight_id))); return mk(withDep(g, list), list); });
       /* الأفواج المسجلة (groups_): قسم لكل فوج مع رحلته وأعضائه، والعدد المعلن لمن لم تُسجَّل أسماؤهم */
       const exs = await groupExtras(rpc, q, vs, isChild); const exMap = new Map(exs.map(x => [x.g.id, x]));
       const grAll = ((await rpc('GET', '/groups', { event_id: q.event_id }).catch(() => ({ groups: [] }))).groups || []).filter(g => !cid || g.country_id === cid);
       const fside = (g, k) => (g[k + '_date'] || g[k + '_time'] || g[k + '_airport'] || g[k + '_flight_no'] || g[k + '_airline']) ? { flight_date: g[k + '_date'] || '', flight_time: g[k + '_time'] || '', airport: g[k + '_airport'] || '', airline: g[k + '_airline'] || '', flight_no: g[k + '_flight_no'] || '', phone1: g.leader_phone || '', phone2: g.leader_phone2 || '', phone3: '' } : null;
-      const fgroups = grAll.map(g => { const mem = vs.filter(v => v.group_id === g.id); const x = exMap.get(g.id); const base = mk({ group_no: g.group_no || '', gname: g.name, is_group: true, country: g.country_name || '', arrival: fside(g, 'arrival'), departure: fside(g, 'departure') }, mem);
+      /* رحلات الفوج: من بيانات الفوج، وإلا فمن تبويب «الرحلات» (ربط الأعضاء ثم رقم المجموعة والدولة) */
+      const linked = (g, k, mem) => { const ids = new Set(mem.map(v => v[k + '_flight_id']).filter(Boolean)); const l = flights.filter(f => f.kind === k && ids.has(f.id)); return l.length || !g.group_no ? l : flights.filter(f => f.kind === k && keyOf(f) === gKey(g.country_id, g.group_no)); };
+      const fgroups = grAll.map(g => { const mem = vs.filter(v => v.group_id === g.id); const x = exMap.get(g.id); const side = {}, extra = [];
+        for (const k of ['arrival', 'departure']) { const own = fside(g, k); const [first, ...more] = own ? [own] : linked(g, k, mem); side[k] = first || null; extra.push(...more); }
+        const head = { key: g.group_no ? gKey(g.country_id, g.group_no) : '', group_no: g.group_no || '', gname: g.name, is_group: true, country: g.country_name || '', arrival: side.arrival, departure: side.departure, extra };
+        const base = mk(withDep(head, mem), mem);
         if (x && x.n > 0) { base.people.push({ name: `+ ${x.n} أفراد معلنون بلا أسماء مسجلة`, rel: /^\s*فوج/.test(g.name) ? g.name : 'فوج ' + g.name, child: false }); base.total += x.n; base.adults += x.a; base.children += x.c; }
         return base; }).filter(g => g.people.length);
-      const byNo = (a, b) => (a.group_no ? 0 : 1) - (b.group_no ? 0 : 1) || String(a.group_no).localeCompare(String(b.group_no), 'ar', { numeric: true }) || String(a.gname || '').localeCompare(String(b.gname || ''), 'ar');
-      groups.push(...fgroups); groups.sort(byNo);
+      const byNo = (a, b) => (a.group_no ? 0 : 1) - (b.group_no ? 0 : 1) || noKey(a.group_no).localeCompare(noKey(b.group_no), 'ar', { numeric: true }) || a.country.localeCompare(b.country, 'ar') || String(a.gname || '').localeCompare(String(b.gname || ''), 'ar');
+      /* قسم رحلة بلا أسماء لا يتكرر إذا كان الفوج صاحب الرقم نفسه معروضاً */
+      const taken = new Set(fgroups.map(g => g.key).filter(Boolean));
+      const all0 = [...groups.filter(g => g.people.length || !taken.has(g.key)), ...fgroups].sort(byNo); groups.length = 0; groups.push(...all0);
       const lone = vs.filter(v => !v.group_id && !flights.some(f => f.id === v.arrival_flight_id || f.id === v.departure_flight_id));
-      if (lone.length) groups.push(mk({ group_no: '', country: '', arrival: null, departure: null, unlinked: true }, lone));
+      if (lone.length) groups.push(mk(withDep({ group_no: '', country: '', arrival: null, departure: null, unlinked: true }, lone), lone));
       const fmt = (t, f) => f ? `${t}: ${[f.flight_date, f.airport && 'المطار: ' + f.airport, f.airline && 'شركة الطيران: ' + f.airline, f.flight_no && 'رقم الرحلة: ' + f.flight_no, f.flight_time && (t === 'رحلة الوصول' ? 'وقت الوصول: ' : 'وقت المغادرة: ') + f.flight_time, [f.phone1, f.phone2, f.phone3].some(Boolean) && 'أرقام التواصل: ' + [f.phone1, f.phone2, f.phone3].filter(Boolean).join(' / ')].filter(Boolean).join(' — ')}` : '';
       const tot = g => `المجموع: ${g.total} (${g.adults} بالغين - ${g.children} أطفال)`; const cols = [C('a', '#', 5), C('b', 'الاسم', 28), C('c', 'العائلة / الفوج', 22), C('d', '#', 5), C('e', 'الاسم', 28), C('f', 'العائلة / الفوج', 22)]; const rows = [];
       for (const g of groups) {
         const row = (a, st) => rows.push({ a, b: '', c: '', d: '', e: '', f: '', _style: st });
-        row(g.unlinked ? 'زوار غير مرتبطين برقم مجموعة' : g.is_group ? `${g.group_no ? `المجموعة رقم (${g.group_no}) - ` : ''}${/^\s*فوج/.test(g.gname) ? g.gname : 'فوج ' + g.gname}${g.country ? ' - ' + g.country : ''}` : `المجموعة رقم (${g.group_no})${g.country ? ' - ' + g.country : ''}`, 'sub'); if (g.arrival) row(fmt('رحلة الوصول', g.arrival)); if (g.departure) row(fmt('رحلة المغادرة', g.departure)); row(tot(g));
-        const h = Math.ceil(g.people.length / 2); for (let i = 0; i < h; i++) { const x = g.people[2 * i], y = g.people[2 * i + 1]; rows.push({ a: 2 * i + 1, b: x.name, c: x.rel, d: y ? 2 * i + 2 : '', e: y ? y.name : '', f: y ? y.rel : '' }); }
+        row(g.unlinked ? 'زوار غير مرتبطين برقم مجموعة' : g.is_group ? `${g.group_no ? `المجموعة رقم (${g.group_no}) - ` : ''}${/^\s*فوج/.test(g.gname) ? g.gname : 'فوج ' + g.gname}${g.country ? ' - ' + g.country : ''}` : `المجموعة رقم (${g.group_no})${g.country ? ' - ' + g.country : ''}`, 'sub'); if (g.arrival) row(fmt('رحلة الوصول', g.arrival)); if (g.departure) row(fmt('رحلة المغادرة', g.departure)); for (const f of g.extra || []) row(fmt(f.kind === 'arrival' ? 'رحلة الوصول' : 'رحلة المغادرة', f)); row(tot(g));
+        const h = Math.ceil(g.people.length / 2); for (let i = 0; i < h; i++) { const x = g.people[i], y = g.people[h + i]; rows.push({ a: i + 1, b: x.name, c: x.rel, d: y ? h + i + 1 : '', e: y ? y.name : '', f: y ? y.rel : '' }); }
         rows.push({ a: '', b: '', c: '', d: '', e: '', f: '' });
       }
       const all = groups.reduce((t, g) => ({ n: t.n + g.total, a: t.a + g.adults, c: t.c + g.children }), { n: 0, a: 0, c: 0 });
