@@ -205,11 +205,17 @@ const Compute = (() => {
       const gm = new Map(); for (const f of flights) { const k = keyOf(f); const g = gm.get(k) || { key: k, group_no: f.group_no, country: '', arrival: null, departure: null, extra: [], ids: [] }; g.ids.push(f.id); if (!g[f.kind]) g[f.kind] = f; else g.extra.push(f); if (!g.country) g.country = f.country_name || ''; gm.set(k, g); }
       const label = v => v.category === 'family_member' && v.head_name ? `عائلة ${v.head_name}` : v.category === 'group_member' && v.group_name ? `فوج ${v.group_name}` : '';
       const mk = (g, list) => { const people = orderPeople(list, v => bd[v.id]).map(({ v }) => ({ name: v.full_name, rel: label(v), child: isChild(v) })); const kids = people.filter(x => x.child).length; return { ...g, people, total: people.length, adults: people.length - kids, children: kids }; };
-      /* من لم تُربط مغادرته برحلة في تبويب «الرحلات» تُؤخذ من بياناته المسجلة */
-      const ownDep = list => [...new Map(list.filter(v => !v.departure_flight_id && (v.dep_flight_no || v.departure_date)).map(v => { const f = { flight_date: v.departure_date || '', flight_time: v.departure_time || '', airport: v.dep_airport || '', airline: v.dep_airline || '', flight_no: v.dep_flight_no || '' }; return [Object.values(f).join('|'), f]; })).values()]
-        .sort((a, b) => (a.flight_date + a.flight_time).localeCompare(b.flight_date + b.flight_time));
-      const withDep = (g, list) => { if (g.departure) return g; const [first, ...more] = ownDep(list); return first ? { ...g, departure: first, extra: [...(g.extra || []), ...more.map(f => ({ ...f, kind: 'departure' }))] } : g; };
-      const groups = [...gm.values()].map(g => { const list = vs.filter(v => !v.group_id && (g.ids.includes(v.arrival_flight_id) || g.ids.includes(v.departure_flight_id))); return mk(withDep(g, list), list); });
+      /* عرض الوصول فقط أو المغادرة فقط */
+      const only = q.kind === 'arrival' || q.kind === 'departure' ? q.kind : '';
+      /* من لم تُربط رحلته (وصولاً أو مغادرة) في تبويب «الرحلات» تُؤخذ من بياناته المسجلة */
+      const own = (list, k) => { const d = k === 'arrival' ? ['arrival_date', 'arrival_time', 'airport', 'airline', 'flight_no'] : ['departure_date', 'departure_time', 'dep_airport', 'dep_airline', 'dep_flight_no'];
+        return [...new Map(list.filter(v => !v[k + '_flight_id'] && (v[d[4]] || v[d[0]])).map(v => { const f = { flight_date: v[d[0]] || '', flight_time: v[d[1]] || '', airport: v[d[2]] || '', airline: v[d[3]] || '', flight_no: v[d[4]] || '' }; return [Object.values(f).join('|'), f]; })).values()]
+          .sort((a, b) => (a.flight_date + a.flight_time).localeCompare(b.flight_date + b.flight_time)); };
+      const withOwn = (g, list) => ['arrival', 'departure'].reduce((x, k) => { if (x[k]) return x; const [first, ...more] = own(list, k); return first ? { ...x, [k]: first, extra: [...(x.extra || []), ...more.map(f => ({ ...f, kind: k }))] } : x; }, g);
+      const side = g => only ? { ...g, [only === 'arrival' ? 'departure' : 'arrival']: null, extra: (g.extra || []).filter(f => f.kind === only) } : g;
+      /* في عرض نوع واحد: لا يظهر في المجموعة من يسافر (وصولاً أو مغادرة) على رحلة مجموعة أخرى، ولا من ليس له موعد من هذا النوع */
+      const rides = (v, ids) => !only || (v[only + '_flight_id'] ? ids.includes(v[only + '_flight_id']) : !!(only === 'arrival' ? v.arrival_date || v.flight_no : v.departure_date || v.dep_flight_no));
+      const groups = [...gm.values()].map(g => { const list = vs.filter(v => !v.group_id && (g.ids.includes(v.arrival_flight_id) || g.ids.includes(v.departure_flight_id))); const shown = list.filter(v => rides(v, g.ids)); return mk(withOwn(g, list), shown); });
       /* الأفواج المسجلة (groups_): قسم لكل فوج مع رحلته وأعضائه، والعدد المعلن لمن لم تُسجَّل أسماؤهم */
       const exs = await groupExtras(rpc, q, vs, isChild); const exMap = new Map(exs.map(x => [x.g.id, x]));
       const grAll = ((await rpc('GET', '/groups', { event_id: q.event_id }).catch(() => ({ groups: [] }))).groups || []).filter(g => !cid || g.country_id === cid);
@@ -217,9 +223,9 @@ const Compute = (() => {
       /* رحلات الفوج: من بيانات الفوج، وإلا فمن تبويب «الرحلات» (ربط الأعضاء ثم رقم المجموعة والدولة) */
       const linked = (g, k, mem) => { const ids = new Set(mem.map(v => v[k + '_flight_id']).filter(Boolean)); const l = flights.filter(f => f.kind === k && ids.has(f.id)); return l.length || !g.group_no ? l : flights.filter(f => f.kind === k && keyOf(f) === gKey(g.country_id, g.group_no)); };
       const fgroups = grAll.map(g => { const mem = vs.filter(v => v.group_id === g.id); const x = exMap.get(g.id); const side = {}, extra = [];
-        for (const k of ['arrival', 'departure']) { const own = fside(g, k); const [first, ...more] = own ? [own] : linked(g, k, mem); side[k] = first || null; extra.push(...more); }
+        for (const k of ['arrival', 'departure']) { const saved = fside(g, k); const [first, ...more] = saved ? [saved] : linked(g, k, mem); side[k] = first || null; extra.push(...more); }
         const head = { key: g.group_no ? gKey(g.country_id, g.group_no) : '', group_no: g.group_no || '', gname: g.name, is_group: true, country: g.country_name || '', arrival: side.arrival, departure: side.departure, extra };
-        const base = mk(withDep(head, mem), mem);
+        const base = mk(withOwn(head, mem), mem);
         if (x && x.n > 0) { base.people.push({ name: `+ ${x.n} أفراد معلنون بلا أسماء مسجلة`, rel: /^\s*فوج/.test(g.name) ? g.name : 'فوج ' + g.name, child: false }); base.total += x.n; base.adults += x.a; base.children += x.c; }
         return base; }).filter(g => g.people.length);
       const byNo = (a, b) => (a.group_no ? 0 : 1) - (b.group_no ? 0 : 1) || noKey(a.group_no).localeCompare(noKey(b.group_no), 'ar', { numeric: true }) || a.country.localeCompare(b.country, 'ar') || String(a.gname || '').localeCompare(String(b.gname || ''), 'ar');
@@ -227,7 +233,13 @@ const Compute = (() => {
       const taken = new Set(fgroups.map(g => g.key).filter(Boolean));
       const all0 = [...groups.filter(g => g.people.length || !taken.has(g.key)), ...fgroups].sort(byNo); groups.length = 0; groups.push(...all0);
       const lone = vs.filter(v => !v.group_id && !flights.some(f => f.id === v.arrival_flight_id || f.id === v.departure_flight_id));
-      if (lone.length) groups.push(mk(withDep({ group_no: '', country: '', arrival: null, departure: null, unlinked: true }, lone), lone));
+      if (lone.length) groups.push(mk(withOwn({ group_no: '', country: '', arrival: null, departure: null, unlinked: true }, lone), lone.filter(v => rides(v, []))));
+      const by = q.gsort === 'arrival' || q.gsort === 'departure' ? q.gsort : '';
+      const when = g => (g[by] && g[by].flight_date) ? `${g[by].flight_date} ${g[by].flight_time || '99:99'}` : '9999';
+      if (by) groups.sort((a, b) => (a.unlinked ? 1 : 0) - (b.unlinked ? 1 : 0) || when(a).localeCompare(when(b)) || byNo(a, b));
+      let skipped = 0;
+      if (only) { const kept = []; for (const g of groups) { if (g[only] && (g.people.length || !g.unlinked)) kept.push(side(g)); else skipped += g.total; } groups.length = 0; groups.push(...kept); }
+      const notes = [only && (only === 'arrival' ? 'رحلات الوصول فقط' : 'رحلات المغادرة فقط'), by && (by === 'arrival' ? 'الترتيب حسب موعد الوصول' : 'الترتيب حسب موعد المغادرة'), skipped && `${skipped} بلا ${only === 'arrival' ? 'رحلة وصول' : 'رحلة مغادرة'} (غير معروضين)`].filter(Boolean);
       const fmt = (t, f) => f ? `${t}: ${[f.flight_date, f.airport && 'المطار: ' + f.airport, f.airline && 'شركة الطيران: ' + f.airline, f.flight_no && 'رقم الرحلة: ' + f.flight_no, f.flight_time && (t === 'رحلة الوصول' ? 'وقت الوصول: ' : 'وقت المغادرة: ') + f.flight_time, [f.phone1, f.phone2, f.phone3].some(Boolean) && 'أرقام التواصل: ' + [f.phone1, f.phone2, f.phone3].filter(Boolean).join(' / ')].filter(Boolean).join(' — ')}` : '';
       const tot = g => `المجموع: ${g.total} (${g.adults} بالغين - ${g.children} أطفال)`; const cols = [C('a', '#', 5), C('b', 'الاسم', 28), C('c', 'العائلة / الفوج', 22), C('d', '#', 5), C('e', 'الاسم', 28), C('f', 'العائلة / الفوج', 22)]; const rows = [];
       for (const g of groups) {
@@ -237,7 +249,7 @@ const Compute = (() => {
         rows.push({ a: '', b: '', c: '', d: '', e: '', f: '' });
       }
       const all = groups.reduce((t, g) => ({ n: t.n + g.total, a: t.a + g.adults, c: t.c + g.children }), { n: 0, a: 0, c: 0 });
-      return { cols, rows, groups, subtitle: `${groups.length} مجموعة — الإجمالي ${all.n} (${all.a} بالغين - ${all.c} أطفال)` };
+      return { cols, rows, groups, subtitle: [`${groups.length} مجموعة — الإجمالي ${all.n} (${all.a} بالغين - ${all.c} أطفال)`, ...notes].join(' — ') };
     } },
     arrivals_departures: { roles: ['admin', 'event_manager', 'country_supervisor', 'transport'], title: 'كشف القادمين والمغادرين', async build(rpc, u, q) {
       const vs = await rv(rpc, q); const R = range(q); const rows = []; const ordv = new Map(vs.map((v, i) => [v.id, i]));
